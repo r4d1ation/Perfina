@@ -65,6 +65,17 @@ async function gemIndstilling(noegle, vaerdi) {
   await DB.gem('indstillinger', { noegle, vaerdi });
 }
 
+// Lys, mørk eller følg telefonen (indstillingen `tema`). Gemmes også i localStorage, så index.html kan sætte farven, før appen er indlæst.
+function saetTema(tema) {
+  const t = tema === 'lys' || tema === 'moerk' ? tema : 'auto';
+  if (t === 'auto') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = t === 'lys' ? 'light' : 'dark';
+  try { localStorage.setItem('tema', t); } catch { /* ikke tilladt */ }
+  const moerk = t === 'moerk' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = moerk ? '#0d0d0d' : '#2a78d6';
+}
+
 async function indlaes() {
   for (const store of ['kategorier', 'poster', 'beholdninger', 'snapshots']) {
     S[store] = await DB.hentAlle(store);
@@ -75,6 +86,7 @@ async function indlaes() {
     await DB.gemMange('kategorier', S.kategorier);
   }
   if (!S.indst.startMaaned) await gemIndstilling('startMaaned', R.maaned(R.idag()));
+  saetTema(S.indst.tema);
   await migrer();
 }
 
@@ -216,6 +228,20 @@ function bindStartSaldo(rod) {
   };
 }
 
+// Backup-påmindelse: Vises øverst på Måned-skærmen, når der ikke er taget en backup i denne måned.
+// Der er ingen Senere-knap; kortet bliver stående, indtil du har eksporteret.
+function backupKort() {
+  if (!S.poster.length && !S.beholdninger.length) return '';
+  const sidst = S.indst.senestEksport;
+  const d = sidst ? new Date(sidst) : null;
+  if (d && `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` === R.maaned(R.idag())) return '';
+  return `<div class="kort fremhaevet backup-kort">
+    <h3>Tid til månedens backup</h3>
+    <p class="hjaelp">Dine data ligger kun på denne enhed. ${sidst ? `Seneste backup: ${R.formatTidspunkt(sidst).slice(0, 10)}.` : 'Du har ikke taget en backup endnu.'} Gem filen fx i Filer &rarr; iCloud Drive.</p>
+    <button class="knap" id="knap-backup">Tag backup nu</button>
+  </div>`;
+}
+
 // "Til gode": ubetalte udlæg fra alle måneder, samlet pr. person. Vises kun, når nogen skylder noget.
 function tilGodeKort() {
   const liste = R.tilGode(S.poster);
@@ -287,6 +313,7 @@ function tegnMaaned() {
 
   rod.innerHTML = `
     ${S.indst.startSaldo == null ? startSaldoKort() : ''}
+    ${backupKort()}
     ${tilGodeKort()}
     ${maanedsvaelger()}
     <div class="noegletal">
@@ -310,6 +337,8 @@ function tegnMaaned() {
 
   bindMaanedsvaelger(rod);
   bindStartSaldo(rod);
+  const knapBackup = $('#knap-backup', rod);
+  if (knapBackup) knapBackup.onclick = eksporter;
   bindTilGode(rod);
   for (const type of TYPEORDEN) {
     if (t[type] <= 0) continue;
@@ -1117,7 +1146,15 @@ async function sletBeholdning() {
 
 function tegnIndstillinger() {
   const rod = $('#vis-indstillinger');
+  const tema = S.indst.tema || 'auto';
   rod.innerHTML = `
+    <div class="kort">
+      <h3>Udseende</h3>
+      <div id="ind-tema" class="segmenter" role="group" aria-label="Udseende">
+        ${[['lys', 'Lys'], ['moerk', 'Mørk'], ['auto', 'Følg telefonen']]
+          .map(([v, tekst]) => `<button type="button" data-tema="${v}" class="${v === tema ? 'aktiv' : ''}" aria-pressed="${v === tema}">${tekst}</button>`).join('')}
+      </div>
+    </div>
     <div class="kort">
       <h3>Opsparingskonto</h3>
       <label>Startsaldo (kr.)<input id="ind-saldo" inputmode="decimal" value="${esc(tilInput(S.indst.startSaldo))}"></label>
@@ -1173,6 +1210,13 @@ function tegnIndstillinger() {
       </div>
     </div>`;
 
+  $('#ind-tema', rod).onclick = async (e) => {
+    const b = e.target.closest('[data-tema]');
+    if (!b) return;
+    await gemIndstilling('tema', b.dataset.tema);
+    saetTema(b.dataset.tema);
+    tegnIndstillinger();
+  };
   $('#knap-gem-konto', rod).onclick = async () => {
     const saldo = R.parseBeloeb($('#ind-saldo', rod).value);
     const start = $('#ind-start', rod).value;
@@ -1300,6 +1344,7 @@ async function eksporter() {
   }
   await gemIndstilling('senestEksport', Date.now());
   if (S.visning === 'indstillinger') tegnIndstillinger();
+  if (S.visning === 'maaned') { tegnMaaned(); toast('Backup gemt'); }
 }
 
 async function importer(fil) {
@@ -1381,12 +1426,12 @@ async function start() {
   $('#kategori-chips').onclick = (e) => {
     const chip = e.target.closest('.chip');
     if (!chip) return;
-    kategoriValgtManuelt = true;
-    $('#forslag').textContent = '';
+    // Et valg før noten låser ikke: så må forslaget stadig skifte kategori.
+    if (fp.note.value.trim()) { kategoriValgtManuelt = true; $('#forslag').textContent = ''; }
     vaelgKategori(chip.dataset.kid);
   };
   $$('#type-vaelger button').forEach((b) => {
-    b.onclick = () => { kategoriValgtManuelt = true; $('#forslag').textContent = ''; saetType(b.dataset.type); };
+    b.onclick = () => { $('#forslag').textContent = ''; saetType(b.dataset.type); }; // En fane stopper aldrig forslaget.
   });
   $$('#retning-vaelger button').forEach((b) => { b.onclick = () => saetRetning(b.dataset.retning); });
   fp.dato.onchange = visDato;
@@ -1418,7 +1463,7 @@ async function start() {
     await synkOverskud();
     tegnVisning();
   });
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', tegnVisning);
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { saetTema(S.indst.tema); tegnVisning(); });
 
   const faner = $('.faner');
   faner.addEventListener('click', (e) => {

@@ -1,5 +1,5 @@
 // Gør appen brugbar offline. Ret VERSION, når filerne ændres, så telefonen henter de nye.
-const VERSION = 'okonomi-v8';
+const VERSION = 'okonomi-v10';
 const FILER = [
   './',
   'index.html',
@@ -13,6 +13,8 @@ const FILER = [
   'js/app.js',
   'icons/icon-192.png',
   'icons/icon-512.png',
+  'icons/icon-maskable-512.png',
+  'icons/icon-180.png',
   'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js',
 ];
 const KURS_VAERTER = ['api.coingecko.com', 'api.twelvedata.com', 'api.frankfurter.app', 'api.frankfurter.dev', 'api.marketstack.com'];

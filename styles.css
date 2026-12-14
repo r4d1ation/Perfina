@@ -57,6 +57,34 @@
   }
 }
 
+/* Valgt under Indstillinger → Udseende: Mørk. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --side: #0d0d0d;
+  --flade: #1a1a19;
+  --flade-2: #262624;
+  --tekst: #f0efec;
+  --tekst-2: #c3c2b7;
+  --tekst-3: #898781;
+  --kant: rgba(255, 255, 255, 0.1);
+  --gitter: #2c2c2a;
+  --akse: #383835;
+  --accent: #3987e5;
+  --fare: #e66767;
+  --serie-1: #3987e5;
+  --serie-2: #d95926;
+  --serie-3: #199e70;
+  --serie-4: #c98500;
+  --serie-5: #d55181;
+  --serie-6: #008300;
+  --serie-7: #9085e9;
+  --serie-8: #e66767;
+  --serie-9: #a8865f;
+  --serie-10: #1aa3ae;
+  --serie-11: #8f8d86;
+  --serie-12: #d9578c;
+}
+
 * { box-sizing: border-box; }
 
 body {
@@ -96,6 +124,7 @@ main {
   margin-bottom: 12px;
 }
 .kort.fremhaevet { border-color: var(--accent); }
+.backup-kort .hjaelp { margin: 4px 0 12px; }
 .kort h3, .kort h4 {
   display: flex;
   justify-content: space-between;
@@ -256,6 +285,9 @@ input:not([type="radio"]):not([type="file"]), select {
   color: var(--tekst);
   font-size: 16px;
 }
+/* iPhone giver måneds- og datofelter en fast bredde, så de stikker ud af boksen. */
+input[type="month"], input[type="date"] { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; text-align: left; }
+input[type="month"]::-webkit-date-and-time-value, input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
 
 .knap {
