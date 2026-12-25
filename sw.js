@@ -1,5 +1,6 @@
 // Gør appen brugbar offline. Ret VERSION, når filerne ændres, så telefonen henter de nye.
-const VERSION = 'perfina-v11';
+// Ret samtidig alle ?v= i index.html til det samme nummer.
+const VERSION = 'perfina-v11b';
 const FILER = [
   './',
   'index.html',
@@ -23,7 +24,7 @@ const FILER = [
 const KURS_VAERTER = ['api.coingecko.com', 'api.twelvedata.com', 'api.frankfurter.app', 'api.frankfurter.dev', 'api.marketstack.com'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILER)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILER.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -39,8 +40,10 @@ self.addEventListener('fetch', (e) => {
   // Kurser skal altid være friske og gemmes ikke.
   if (e.request.method !== 'GET' || KURS_VAERTER.includes(url.hostname)) return;
   // Netværk først, så nye versioner slår igennem; gemt kopi, når der ikke er net.
+  // no-cache: spørg altid serveren, om filen er ændret, så gamle og nye filer ikke blandes.
+  const egen = url.origin === self.location.origin;
   e.respondWith(
-    fetch(e.request)
+    (egen ? fetch(e.request.url, { cache: 'no-cache' }) : fetch(e.request))
       .then((svar) => {
         if (svar.ok) {
           const kopi = svar.clone();
