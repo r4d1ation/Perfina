@@ -1,5 +1,5 @@
 // Gør appen brugbar offline. Ret VERSION, når filerne ændres, så telefonen henter de nye.
-const VERSION = 'okonomi-v10';
+const VERSION = 'perfina-v11';
 const FILER = [
   './',
   'index.html',
@@ -10,6 +10,9 @@ const FILER = [
   'js/danske-papirer.js',
   'js/kurser.js',
   'js/grafer.js',
+  'js/noter.js',
+  'js/lommeregner.js',
+  'js/laas.js',
   'js/app.js',
   'icons/icon-192.png',
   'icons/icon-512.png',

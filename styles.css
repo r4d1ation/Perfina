@@ -12,6 +12,13 @@
   --accent: #2a78d6;
   --accent-tekst: #ffffff;
   --fare: #d03b3b;
+  --felt: #dfeaf8;
+  --felt-tekst: #1f62b3;
+  --fare-felt: #fbe4e4;
+  --fare-felt-tekst: #a82a2a;
+  --tast: #e6e5df;
+  --tast-tegn: #cfe0f6;
+  --tast-tegn-tekst: #174f94;
   --serie-1: #2a78d6;
   --serie-2: #eb6834;
   --serie-3: #1baf7a;
@@ -25,7 +32,7 @@
   --serie-11: #6b6a65;
   --serie-12: #b8336a;
   --radius: 14px;
-  --nav-hoejde: 64px;
+  --nav-hoejde: 74px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -42,6 +49,13 @@
     --akse: #383835;
     --accent: #3987e5;
     --fare: #e66767;
+    --felt: #1f3a5c;
+    --felt-tekst: #8fc0f7;
+    --fare-felt: #4a2323;
+    --fare-felt-tekst: #f5aaaa;
+    --tast: #454540;
+    --tast-tegn: #1f4675;
+    --tast-tegn-tekst: #ffffff;
     --serie-1: #3987e5;
     --serie-2: #d95926;
     --serie-3: #199e70;
@@ -71,6 +85,13 @@
   --akse: #383835;
   --accent: #3987e5;
   --fare: #e66767;
+  --felt: #1f3a5c;
+  --felt-tekst: #8fc0f7;
+  --fare-felt: #4a2323;
+  --fare-felt-tekst: #f5aaaa;
+  --tast: #454540;
+  --tast-tegn: #1f4675;
+  --tast-tegn-tekst: #ffffff;
   --serie-1: #3987e5;
   --serie-2: #d95926;
   --serie-3: #199e70;
@@ -103,12 +124,17 @@ button, input, select { font: inherit; color: inherit; }
   z-index: 5;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: calc(env(safe-area-inset-top) + 10px) 16px 10px;
+  gap: 12px;
+  padding: calc(env(safe-area-inset-top) + 12px) 16px 12px;
   background: var(--side);
   border-bottom: 1px solid var(--kant);
 }
-.top h1 { margin: 0; font-size: 1.25rem; }
+.top h1 { margin: 0; font-size: 1.4rem; line-height: 1.2; }
+.top-tekst { flex: 1; min-width: 0; }
+.top-tekst p { margin: 0; color: var(--tekst-2); font-size: 0.85rem; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top-ikon { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px; background: var(--felt); color: var(--felt-tekst); }
+.top-ikon svg { width: 25px; height: 25px; }
+.top .ikon-knap { flex: none; margin-right: -8px; color: var(--tekst-2); }
 
 main {
   max-width: 640px;
@@ -265,12 +291,16 @@ h3.dato::first-letter { text-transform: uppercase; }
 .faner button {
   border: 0;
   background: transparent;
-  color: var(--tekst-3);
-  font-size: 0.85rem;
+  color: var(--tekst-2);
+  font-size: 0.75rem;
   font-weight: 600;
+  padding: 6px 0 4px;
   cursor: pointer;
 }
-.faner button.aktiv { color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
+.fane-ikon { display: grid; place-items: center; width: 54px; height: 32px; margin: 0 auto 3px; border-radius: 16px; }
+.fane-ikon svg { width: 24px; height: 24px; }
+.faner button.aktiv { color: var(--felt-tekst); }
+.faner button.aktiv .fane-ikon { background: var(--felt); }
 
 label { display: block; margin-bottom: 12px; font-size: 0.85rem; color: var(--tekst-2); }
 label input, label select { margin-top: 4px; }
@@ -376,20 +406,13 @@ dialog.helskaerm { padding: 0; }
 .faneblade button { min-height: 46px; border: 0; background: transparent; color: var(--tekst-2); font-weight: 600; cursor: pointer; }
 .faneblade button.aktiv { color: var(--tekst); box-shadow: inset 0 -3px 0 var(--accent); }
 
-.beloeb-felt { margin: 28px 0 8px; text-align: center; color: var(--tekst-2); }
+.beloeb-felt { display: block; width: 100%; margin: 18px 0 4px; padding: 6px 0; border: 0; border-radius: 14px; background: transparent; text-align: center; color: var(--tekst-2); cursor: pointer; }
+.beloeb-felt:focus-visible { outline: 2px solid var(--accent); }
 .etiket-lille { display: block; font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; }
-#form-post .beloeb-felt input {
-  margin: 2px 0 0;
-  border: 0;
-  background: transparent;
-  text-align: center;
-  font-size: 3rem;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-  min-height: 0;
-  padding: 0;
-}
-#form-post .beloeb-felt input:focus { outline: 0; }
+.regnestykke { display: block; min-height: 1.5em; font-size: 1.05rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.beloeb-tal { display: block; color: var(--tekst); font-size: 3rem; font-weight: 650; line-height: 1.2; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.beloeb-tal.tomt { color: var(--tekst-3); }
+.beloeb-tal.langt { font-size: 2.1rem; line-height: 1.7; }
 .enhed { display: block; font-size: 0.95rem; }
 
 .note-felt { margin-top: 12px; }
@@ -446,8 +469,12 @@ dialog.helskaerm { padding: 0; }
 .faste-liste { padding: 0 16px 10px; }
 .fast-raekke { padding: 8px 0; border-top: 1px solid var(--kant); }
 .fast-raekke small { display: block; color: var(--tekst-3); font-size: 0.8rem; }
-.fast-handlinger { display: flex; gap: 16px; margin-top: 4px; font-size: 0.85rem; }
-.link-knap.fare { color: var(--fare); }
+.fast-handlinger { display: flex; gap: 8px; margin: 8px 0 4px; }
+.pille { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 6px 16px; border: 0; border-radius: 999px; background: var(--felt); color: var(--felt-tekst); font-size: 0.9rem; font-weight: 600; cursor: pointer; }
+.pille svg { width: 17px; height: 17px; }
+.pille.fare { background: var(--fare-felt); color: var(--fare-felt-tekst); }
+.post.kommende { color: var(--tekst-3); cursor: default; }
+.post.kommende:hover { background: transparent; }
 
 /* Til gode på Måned-skærmen */
 .tilgode { padding: 0; overflow: hidden; }
@@ -477,7 +504,7 @@ dialog.helskaerm { padding: 0; }
   cursor: pointer;
 }
 .dato-visning { color: var(--tekst-2); font-variant-numeric: tabular-nums; }
-#form-post .dato-skjult { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.dato-felt .dato-skjult.dato-skjult { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 #form-post > .fyld { flex: 1; min-height: 20px; }
 .knap.stor { width: 100%; min-height: 54px; font-size: 1.05rem; border-radius: 14px; }
 
@@ -510,3 +537,45 @@ dialog h2 { margin: 0 0 14px; font-size: 1.15rem; }
   .noegletal-felt .vaerdi { font-size: 1rem; }
   .filtre { grid-template-columns: 1fr; }
 }
+
+/* Lommeregner: ligger nederst i posteringen, mens beløbet skrives */
+.tastatur { position: sticky; bottom: 0; z-index: 3; display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; padding: 10px 14px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--akse); background: var(--flade); animation: op 0.2s ease-out; }
+@keyframes op { from { transform: translateY(100%); } }
+@media (prefers-reduced-motion: reduce) { .tastatur { animation: none; } }
+.tastatur button, .laas-taster button { min-height: 50px; padding: 0; border: 0; border-radius: 12px; background: var(--tast); color: var(--tekst); font-size: 1.35rem; font-weight: 500; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.tastatur button:active, .laas-taster button:active { filter: brightness(0.85); }
+.tastatur .tegn { background: var(--tast-tegn); color: var(--tast-tegn-tekst); }
+.tastatur .lig { background: var(--accent); color: var(--accent-tekst); }
+.tastatur .faerdig { grid-column: span 2; background: transparent; color: var(--felt-tekst); font-size: 1.05rem; font-weight: 650; }
+
+/* Tilbud om at flytte gamle posteringer til en ny kategori */
+.flyt-liste { list-style: none; margin: 0; padding: 0; }
+.flyt-liste label { display: flex; align-items: center; gap: 12px; min-height: 48px; margin: 0; padding: 6px 0; border-top: 1px solid var(--kant); color: var(--tekst); font-size: 0.95rem; }
+.flyt-liste small { display: block; color: var(--tekst-2); }
+.flyt-liste label input[type="checkbox"] { flex: none; width: 22px; min-height: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
+.knap.foerst { order: -1; }
+
+/* Opdateringsnoter */
+.noter { margin: 0 0 12px; padding-left: 1.2em; }
+.noter li { margin-bottom: 6px; }
+.note-version { border-top: 1px solid var(--kant); padding: 10px 0; }
+.note-version summary { font-weight: 600; cursor: pointer; }
+.note-version .noter { margin-top: 8px; }
+
+/* Kode ved åbning. Mens appen er låst, er alt andet skjult. */
+html[data-laast] body > :not(.over-laas) { visibility: hidden; }
+#dlg-laas { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; padding: 0; border: 0; border-radius: 0; background: var(--side); outline: 0; }
+.laas-indhold { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100%; width: min(320px, 100%); margin: 0 auto; padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)); }
+.laas-indhold img { border-radius: 17px; }
+.laas-indhold h2 { margin: 18px 0; }
+.laas-prikker { display: flex; gap: 18px; }
+.laas-prikker span { width: 16px; height: 16px; border: 2px solid var(--akse); border-radius: 50%; }
+.laas-prikker .fyldt { border-color: var(--accent); background: var(--accent); }
+.laas-besked { min-height: 2.9em; margin: 14px 0 8px; text-align: center; font-size: 0.9rem; color: var(--tekst-2); }
+.laas-besked.fejl { color: var(--fare); }
+.laas-taster { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; }
+.laas-taster button { min-height: 60px; font-size: 1.6rem; }
+.laas-taster.venter { opacity: 0.35; pointer-events: none; }
+.laas-bund { min-height: 44px; margin-top: 18px; }
+.laas-bund .knap { border-color: transparent; }
+.gendan-kode { padding: 14px; border-radius: 12px; background: var(--flade-2); text-align: center; font: 650 1.25rem ui-monospace, Menlo, monospace; letter-spacing: 0.04em; user-select: all; -webkit-user-select: all; }

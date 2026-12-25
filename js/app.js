@@ -18,12 +18,16 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const nyId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const katMap = () => Object.fromEntries(S.kategorier.map((k) => [k.id, k]));
 const kategorierAf = (type) => S.kategorier.filter((k) => k.type === type).sort((a, b) => a.orden - b.orden);
-const tilInput = (n) => (n == null ? '' : String(n).replace('.', ','));
+const tilInput = (n) => (n == null ? '' : R.talTekst(n));
+const stort = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const ikon = (navn) => `<svg aria-hidden="true"><use href="#i-${navn}"/></svg>`;
 const tom = (tekst) => `<p class="tom">${tekst}</p>`;
 const TYPEORDEN = ['indtaegt', 'udgift', 'opsparing'];
 
 function toast(tekst) {
   const el = $('#toast');
+  // Et åbent vindue ligger over siden, så beskeden flyttes ind i det.
+  ($$('dialog[open]').pop() || document.body).append(el);
   el.textContent = tekst;
   el.hidden = false;
   clearTimeout(toast.timer);
@@ -180,20 +184,40 @@ function visVisning(navn) {
   $$('.visning').forEach((el) => { el.hidden = el.id !== `vis-${navn}`; });
   $$('.faner button').forEach((b) => b.classList.toggle('aktiv', b.dataset.vis === navn));
   $('#titel').textContent = TITLER[navn];
+  $('#top-ikon').setAttribute('href', `#i-${navn}`);
   tegnVisning();
   window.scrollTo(0, 0);
+}
+
+// Teksten under overskriften fortæller, hvad siden viser lige nu.
+function visUndertitel() {
+  const senest = Math.max(0, ...S.beholdninger.map((b) => b.opdateret || 0));
+  const antal = S.poster.filter((p) => R.maaned(p.dato) === S.maaned).length;
+  const maaned = stort(R.maanedNavn(S.maaned));
+  $('#undertitel').textContent = {
+    maaned,
+    udvikling: S.udv.periode === 'alle' ? 'Hele perioden' : `Seneste ${S.udv.periode} måneder`,
+    formue: senest ? `Kurser opdateret ${R.formatTidspunkt(senest).slice(0, 10)}` : 'Opsparing og investeringer',
+    poster: `${maaned} · ${antal} ${antal === 1 ? 'postering' : 'posteringer'}`,
+    indstillinger: `Perfina V${APP_VERSION}`,
+  }[S.visning];
 }
 
 function tegnVisning() {
   ({ maaned: tegnMaaned, udvikling: tegnUdvikling, formue: tegnFormue, poster: tegnPoster, indstillinger: tegnIndstillinger })[S.visning]();
 }
 
+// Man kan gå 12 måneder frem, og længere, hvis der er en postering, der ligger senere.
+function sidsteMaaned() {
+  const frem = R.flytMaaned(R.maaned(R.idag()), 12);
+  return S.poster.reduce((max, p) => (R.maaned(p.dato) > max ? R.maaned(p.dato) : max), frem);
+}
+
 function maanedsvaelger() {
-  const nu = R.maaned(R.idag());
   return `<div class="maanedsvaelger">
     <button class="ikon-knap" data-flyt="-1" aria-label="Forrige måned">‹</button>
     <h2>${R.maanedNavn(S.maaned)}</h2>
-    <button class="ikon-knap" data-flyt="1" aria-label="Næste måned" ${S.maaned >= nu ? 'disabled' : ''}>›</button>
+    <button class="ikon-knap" data-flyt="1" aria-label="Næste måned" ${S.maaned >= sidsteMaaned() ? 'disabled' : ''}>›</button>
   </div>`;
 }
 
@@ -226,6 +250,25 @@ function bindStartSaldo(rod) {
     toast('Startsaldo gemt');
     tegnVisning();
   };
+}
+
+// ---------- Opdateringsnoter ----------
+const noteListe = (n) => `<ul class="noter">${n.punkter.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>`;
+
+// Noter, der ikke er læst (lukket) endnu. En helt ny bruger ser kun den nyeste.
+function ulaesteNoter() {
+  const set = S.indst.setVersion;
+  if (set == null && !S.poster.length && !S.beholdninger.length && S.indst.startSaldo == null) return NOTER.slice(0, 1);
+  return NOTER.filter((n) => n.version > (set || 10));
+}
+
+function noteKort() {
+  const nye = ulaesteNoter();
+  if (!nye.length) return '';
+  return `<div class="kort fremhaevet">
+    ${nye.map((n) => `<h3>Perfina V${n.version}</h3>${noteListe(n)}`).join('')}
+    <button class="knap" id="knap-luk-note">Luk</button>
+  </div>`;
 }
 
 // Backup-påmindelse: Vises øverst på Måned-skærmen, når der ikke er taget en backup i denne måned.
@@ -300,9 +343,11 @@ function noegletal(etiket, beloeb, klasse = '') {
 }
 
 function tegnMaaned() {
+  visUndertitel();
   const rod = $('#vis-maaned');
   const t = R.maanedstal(S.poster, katMap(), S.maaned);
-  const igang = S.maaned === R.maaned(R.idag());
+  const nu = R.maaned(R.idag());
+  const overskudNavn = S.maaned === nu ? 'Overskud indtil nu' : S.maaned > nu ? 'Forventet overskud' : 'Overskud · overført til opsparing';
   const fordeling = (type) => kategorierAf(type).map((k) => ({ navn: k.navn, vaerdi: t.perKat[k.id] || 0 }));
   const udgifter = fordeling('udgift').filter((u) => u.vaerdi > 0).sort((a, b) => b.vaerdi - a.vaerdi);
 
@@ -312,6 +357,7 @@ function tegnMaaned() {
   </div>`;
 
   rod.innerHTML = `
+    ${noteKort()}
     ${S.indst.startSaldo == null ? startSaldoKort() : ''}
     ${backupKort()}
     ${tilGodeKort()}
@@ -320,8 +366,9 @@ function tegnMaaned() {
       ${noegletal('Indtægter', t.indtaegt)}
       ${noegletal('Udgifter', t.udgift)}
       ${noegletal('Opsparing og investering', t.opsparing)}
-      ${noegletal(igang ? 'Overskud indtil nu' : 'Overskud · overført til opsparing', t.overskud, t.overskud < 0 ? 'negativ' : '')}
+      ${noegletal(overskudNavn, t.overskud, t.overskud < 0 ? 'negativ' : '')}
     </div>
+    ${S.maaned > nu && fasteListe().length ? '<p class="hjaelp">Faste posteringer tæller først med, når dagen kommer. Du kan se dem under Poster.</p>' : ''}
     ${TYPEORDEN.map(cirkelKort).join('')}
     <div class="kort">
       <h3>Udgifter pr. kategori</h3>
@@ -339,6 +386,8 @@ function tegnMaaned() {
   bindStartSaldo(rod);
   const knapBackup = $('#knap-backup', rod);
   if (knapBackup) knapBackup.onclick = eksporter;
+  const knapNote = $('#knap-luk-note', rod);
+  if (knapNote) knapNote.onclick = async () => { await gemIndstilling('setVersion', APP_VERSION); tegnMaaned(); };
   bindTilGode(rod);
   for (const type of TYPEORDEN) {
     if (t[type] <= 0) continue;
@@ -355,6 +404,7 @@ function tegnMaaned() {
 // ---------- Udvikling ----------
 
 function tegnUdvikling() {
+  visUndertitel();
   const rod = $('#vis-udvikling');
   const km = katMap();
   const nu = R.maaned(R.idag());
@@ -427,10 +477,14 @@ function tegnUdvikling() {
 // ---------- Poster ----------
 
 function tegnPoster() {
+  visUndertitel();
   const rod = $('#vis-poster');
   const km = katMap();
+  // Faste posteringer, der er på vej, vises svagt. De er ikke oprettet endnu og tæller ikke med.
+  const kommende = fasteListe().flatMap((f) => R.kommendeDatoer(f, S.maaned, R.idag()).map((dato) => ({ ...f, id: null, dato, kommende: true })));
   const liste = S.poster
     .filter((p) => R.maaned(p.dato) === S.maaned)
+    .concat(kommende)
     .sort((a, b) => b.dato.localeCompare(a.dato) || (b.oprettet || 0) - (a.oprettet || 0));
 
   const grupper = [];
@@ -443,6 +497,9 @@ function tegnPoster() {
     const k = km[p.kategoriId] || { navn: 'Ukendt kategori', type: 'udgift' };
     const beloeb = R.fortegnsBeloeb(p);
     const fortegn = { indtaegt: '+', udgift: '−', opsparing: beloeb < 0 ? '−' : '' }[k.type];
+    if (p.kommende) {
+      return `<div class="post kommende"><span class="post-tekst"><strong>${esc(p.note || k.navn)}</strong><small>Kommende · ${esc(R.INTERVALLER[p.interval].navn.toLowerCase())}</small></span><span class="tal">${fortegn}${R.formatKr(Math.abs(beloeb))}</span></div>`;
+    }
     let opsparingTekst = '';
     if (k.type === 'opsparing') {
       if (p.retning === 'ud') opsparingTekst = k.system === 'opsparingskonto' ? 'Hævet' : 'Solgt';
@@ -469,7 +526,7 @@ function tegnPoster() {
 
   bindMaanedsvaelger(rod);
   bindFaste(rod);
-  $$('.post', rod).forEach((b) => { b.onclick = () => aabnPost(S.poster.find((p) => p.id === b.dataset.id)); });
+  $$('.post[data-id]', rod).forEach((b) => { b.onclick = () => aabnPost(S.poster.find((p) => p.id === b.dataset.id)); });
 }
 
 // "Faste posteringer" øverst under Poster: sammenfoldet, med næste dato, Ret og Stop.
@@ -497,8 +554,8 @@ function fasteKort() {
         <div class="kat-linje"><span>${esc(f.note || (km[f.kategoriId] || {}).navn || 'Fast postering')}</span><span class="tal">${fortegn(f)}${R.formatKr(f.beloeb)}</span></div>
         <small>${esc(R.INTERVALLER[f.interval].navn)}${naeste ? ` · næste ${R.formatDato(naeste)}` : ''} · ${esc((km[f.kategoriId] || {}).navn || 'Ukendt kategori')}</small>
         <div class="fast-handlinger">
-          <button type="button" class="link-knap" data-ret-fast="${esc(f.id)}">Ret</button>
-          <button type="button" class="link-knap fare" data-stop-fast="${esc(f.id)}">Stop</button>
+          <button type="button" class="pille" data-ret-fast="${esc(f.id)}">${ikon('ret')}Ret</button>
+          <button type="button" class="pille fare" data-stop-fast="${esc(f.id)}">${ikon('stop')}Stop</button>
         </div>
       </div>`).join('')}
       ${udgiftPrMd ? `<div class="fast-raekke kat-linje"><span class="hjaelp">Faste udgifter pr. måned i snit</span><strong class="tal">−${R.formatKr(udgiftPrMd)}</strong></div>` : ''}
@@ -510,19 +567,7 @@ function bindFaste(rod) {
   const top = $('#knap-faste', rod);
   if (!top) return;
   top.onclick = () => { S.fasteAaben = !S.fasteAaben; tegnPoster(); };
-  $$('[data-ret-fast]', rod).forEach((b) => {
-    b.onclick = async () => {
-      const f = findFast(b.dataset.retFast);
-      const svar = await spoerg(`Nyt beløb for ${f.note || 'den faste postering'} fra næste gang (${R.formatDato(R.naesteDato(f))}):`, { vaerdi: tilInput(f.beloeb), ok: 'Gem' });
-      if (svar == null) return;
-      const n = R.parseBeloeb(svar);
-      if (!Number.isFinite(n) || n <= 0) { toast('Skriv et beløb større end 0'); return; }
-      f.beloeb = n;
-      await gemFaste(fasteListe());
-      toast('Beløb rettet fremover');
-      tegnPoster();
-    };
-  });
+  $$('[data-ret-fast]', rod).forEach((b) => { b.onclick = () => aabnFast(findFast(b.dataset.retFast)); });
   $$('[data-stop-fast]', rod).forEach((b) => {
     b.onclick = async () => {
       const f = findFast(b.dataset.stopFast);
@@ -534,36 +579,112 @@ function bindFaste(rod) {
   });
 }
 
+let redigerFastId = null;
+
+function visFastFelter() {
+  const f = $('#form-fast');
+  const k = katMap()[f.kategori.value];
+  $('#fast-retning').hidden = !k || k.type !== 'opsparing';
+  $('#fast-dato-visning').textContent = f.dato.value ? R.formatDato(f.dato.value) : 'Vælg dato';
+}
+
+function aabnFast(fast) {
+  const f = $('#form-fast');
+  redigerFastId = fast.id;
+  f.kategori.innerHTML = TYPEORDEN.map((type) => `<optgroup label="${R.TYPER[type]}">${kategorierAf(type).filter((k) => kanGentages(k.id))
+    .map((k) => `<option value="${esc(k.id)}">${esc(k.navn)}</option>`).join('')}</optgroup>`).join('');
+  f.interval.innerHTML = Object.entries(R.INTERVALLER).map(([id, i]) => `<option value="${id}">${i.navn}</option>`).join('');
+  f.beloeb.value = tilInput(fast.beloeb);
+  f.note.value = fast.note || '';
+  f.kategori.value = fast.kategoriId;
+  f.retning.value = fast.retning === 'ud' ? 'ud' : 'ind';
+  f.interval.value = fast.interval;
+  f.dato.value = R.naesteDato(fast);
+  $('#fast-fejl').textContent = '';
+  visFastFelter();
+  $('#dlg-fast').showModal();
+}
+
+// Rettelser gælder kun fremover. En ny dato eller et nyt interval starter gentagelsen forfra fra næste dato.
+async function gemFast(e) {
+  e.preventDefault();
+  const f = e.target;
+  const fast = findFast(redigerFastId);
+  const fejl = (tekst) => { $('#fast-fejl').textContent = tekst; };
+  const beloeb = R.parseBeloeb(f.beloeb.value);
+  const dato = f.dato.value;
+  if (!fast) return;
+  if (!Number.isFinite(beloeb) || beloeb <= 0) { fejl('Skriv et beløb større end 0.'); return; }
+  if (!f.kategori.value) { fejl('Vælg en kategori.'); return; }
+  if (!dato) { fejl('Vælg den næste dato.'); return; }
+  if (dato !== R.naesteDato(fast) || f.interval.value !== fast.interval) {
+    if (dato < R.idag()) { fejl('Næste dato kan ikke ligge før i dag.'); return; }
+    if (dato <= fast.sidst) { fejl(`Der er allerede oprettet en postering ${R.formatDato(fast.sidst)}. Vælg en senere dato.`); return; }
+    fast.startDato = dato;
+    fast.interval = f.interval.value;
+  }
+  const opsparing = katMap()[f.kategori.value].type === 'opsparing';
+  Object.assign(fast, { beloeb, note: f.note.value.trim(), kategoriId: f.kategori.value, retning: opsparing ? f.retning.value : 'ind' });
+  await gemFaste(fasteListe());
+  await synkFaste();
+  await synkOverskud();
+  $('#dlg-fast').close();
+  toast('Rettet fremover');
+  tegnVisning();
+}
+
+// ---------- Flyt gamle posteringer til en kategori ----------
+
+// Tilbyder at flytte gamle posteringer, der passer bedre til kategorien. Intet flyttes uden brugerens OK.
+async function tilbydFlyt(k) {
+  const grupper = R.passerTil(k, S.poster, S.kategorier);
+  if (!grupper.length) return;
+  const km = katMap();
+  const dlg = $('#dlg-flyt');
+  $('#flyt-titel').textContent = `Flyt til ${k.navn}?`;
+  $('#flyt-tekst').textContent = `Disse gamle posteringer ser ud til at passe til "${k.navn}". Flytter du dem, ændres også tallene for tidligere måneder, og appen foreslår "${k.navn}" til de samme noter fremover.`;
+  $('#flyt-liste').innerHTML = grupper.map((g, i) => {
+    const fra = [...new Set(g.poster.map((p) => km[p.kategoriId].navn))].join(', ');
+    return `<li><label><input type="checkbox" data-gruppe="${i}" checked><span>${esc(g.note)}<small>${g.poster.length} ${g.poster.length === 1 ? 'postering' : 'posteringer'} · nu under ${esc(fra)}</small></span></label></li>`;
+  }).join('');
+  const valgte = () => $$('#flyt-liste input:checked').map((c) => grupper[Number(c.dataset.gruppe)]);
+  const visAntal = () => {
+    const n = valgte().reduce((s, g) => s + g.poster.length, 0);
+    $('#flyt-ok').textContent = `Flyt ${n}`;
+    $('#flyt-ok').disabled = !n;
+  };
+  $('#flyt-liste').onchange = visAntal;
+  visAntal();
+  dlg.returnValue = '';
+  const ok = await new Promise((resolve) => { dlg.onclose = () => resolve(dlg.returnValue === 'ok'); dlg.showModal(); });
+  if (!ok) return;
+  const flyttes = valgte().flatMap((g) => g.poster);
+  const noter = new Set(valgte().map((g) => g.noegle));
+  flyttes.forEach((p) => { p.kategoriId = k.id; });
+  await DB.gemMange('poster', flyttes);
+  // Faste posteringer med samme note følger med, så de næste også havner rigtigt.
+  const faste = fasteListe().filter((f) => f.note && noter.has(R.noteNoegle(f.note)) && km[f.kategoriId] && km[f.kategoriId].type === k.type && !km[f.kategoriId].system);
+  if (faste.length) { faste.forEach((f) => { f.kategoriId = k.id; }); await gemFaste(fasteListe()); }
+  await synkOverskud();
+  toast(`${flyttes.length} ${flyttes.length === 1 ? 'postering' : 'posteringer'} flyttet`);
+  tegnVisning();
+}
+
+// V11: Kategorier, brugeren lavede, før appen kunne tilbyde at flytte, får tilbuddet én gang.
+async function tilbydFlytEnGang() {
+  if (S.indst.flytTilbudt) return;
+  await gemIndstilling('flytTilbudt', true);
+  for (const k of S.kategorier.filter((x) => !x.system && !R.STANDARDKATEGORIER.some((s) => s.id === x.id))) await tilbydFlyt(k);
+}
+
 // ---------- Ny / ret postering ----------
 
 let redigerPostId = null;
-let kategoriValgtManuelt = false;
+let kategoriValgtManuelt = false;  // brugerens eget valg bliver stående, til hele noten slettes
+let kategoriForeslaaet = false;    // den valgte kategori kommer fra et forslag
 let retning = 'ind';
 // Udlæg i formularen: valgt person, din dels kategori, genvejsbrøk (fx 0,5) og om det er betalt.
 const U = { person: null, egenKat: null, broek: null, betalt: false, betaltDato: null };
-
-// Seneste kategori, retning og person brugt til hver note, fx "netto" → Mad og drikke.
-function kategoriForslag() {
-  const forslag = {};
-  const sorteret = S.poster.filter((p) => !p.auto && p.note).sort((a, b) => a.dato.localeCompare(b.dato) || (a.oprettet || 0) - (b.oprettet || 0));
-  for (const p of sorteret) forslag[p.note.trim().toLowerCase()] = { kategoriId: p.kategoriId, retning: p.retning || 'ind', person: p.person || null };
-  return forslag;
-}
-
-// Først en note, du har skrevet før; så en tidligere note inde i den nye (fx "netto" i "Netto City"); til sidst butikslisten.
-function findForslag(note) {
-  const tekst = note.trim();
-  if (!tekst) return null;
-  const laert = kategoriForslag();
-  if (laert[tekst.toLowerCase()]) return { ...laert[tekst.toLowerCase()], kilde: 'tidligere' };
-  let bedst = null;
-  for (const [n, f] of Object.entries(laert)) {
-    if (n.length >= 3 && R.indeholderOrd(tekst, n) && (!bedst || n.length > bedst.n.length)) bedst = { n, f };
-  }
-  if (bedst) return { ...bedst.f, kilde: 'tidligere' };
-  const kid = R.butiksKategori(tekst);
-  return kid ? { kategoriId: kid, retning: 'ind', person: null, kilde: 'butik' } : null;
-}
 
 const erUdlaegKat = (kid) => !!(katMap()[kid] && katMap()[kid].system === 'udlaeg');
 
@@ -578,9 +699,10 @@ function tegnPersoner() {
 function tegnEgenKategorier() {
   const kategorier = kategorierAf('udgift').filter((k) => k.system !== 'udlaeg');
   if (!kategorier.some((k) => k.id === U.egenKat)) {
-    // Gæt din dels kategori ud fra noten (fx "Netto" → Mad og drikke), ellers den første.
-    const kid = R.butiksKategori($('#form-post').note.value);
-    U.egenKat = kategorier.some((k) => k.id === kid) ? kid : kategorier[0] && kategorier[0].id;
+    // Gæt din dels kategori ud fra noten (fx "Netto" → Mad og drikke). Ellers skal brugeren selv vælge.
+    const uden = new Set(kategorier.map((k) => k.id));
+    const forslag = R.foreslaa($('#form-post').note.value, S.poster.filter((p) => uden.has(p.kategoriId)), kategorier);
+    U.egenKat = forslag ? forslag.kategoriId : null;
   }
   $('#egen-kat-chips').innerHTML = kategorier
     .map((k) => `<button type="button" class="chip ${k.id === U.egenKat ? 'aktiv' : ''}" data-egen-kat="${esc(k.id)}">${esc(k.navn)}</button>`).join('');
@@ -654,14 +776,14 @@ function vaelgKategori(kategoriId) {
   opdaterGentag();
 }
 
-// Viser typens kategorier som knapper. Uden kategoriId vælges den første.
+// Viser typens kategorier som knapper. Uden kategoriId er ingen valgt.
 function saetType(type, kategoriId) {
   $$('#type-vaelger button').forEach((b) => b.classList.toggle('aktiv', b.dataset.type === type));
   $('#retning-vaelger').hidden = type !== 'opsparing';
   const kategorier = kategorierAf(type).filter((k) => k.system !== 'overskud');
   $('#kategori-chips').innerHTML = kategorier
     .map((k) => `<button type="button" class="chip" data-kid="${esc(k.id)}">${esc(k.navn)}</button>`).join('');
-  vaelgKategori(kategoriId || (kategorier[0] && kategorier[0].id));
+  vaelgKategori(kategoriId);
 }
 
 function visDato() {
@@ -707,9 +829,8 @@ async function aabnPost(post) {
   const f = $('#form-post');
   redigerPostId = post ? post.id : null;
   kategoriValgtManuelt = !!post;
+  kategoriForeslaaet = false;
   const type = post && katMap()[post.kategoriId] ? katMap()[post.kategoriId].type : 'udgift';
-  f.beloeb.value = post ? tilInput(post.beloeb) : '';
-  f.beloeb.setCustomValidity('');
   f.note.value = post ? post.note : '';
   f.dato.value = post ? post.dato : R.idag();
   $('#gentag').checked = false;
@@ -717,6 +838,7 @@ async function aabnPost(post) {
   visDato();
   nulstilUdlaeg(post);
   saetType(type, post && post.kategoriId);
+  Lommeregner.saet(post ? post.beloeb : null);
   saetRetning(post && post.retning === 'ud' ? 'ud' : 'ind');
   $('#post-titel').textContent = post ? 'Ret postering' : 'Ny postering';
   $('#knap-slet-post').hidden = !post;
@@ -727,31 +849,48 @@ async function aabnPost(post) {
   $('#note-liste').innerHTML = noter.map((n) => `<option value="${esc(n)}">`).join('');
 
   $('#dlg-post').showModal();
-  if (!post) f.beloeb.focus();
+  $('#dlg-post').scrollTop = 0;
+  $('#beloeb-knap').focus();
+  if (post) Lommeregner.luk();
+  else Lommeregner.aabn();
 }
 
 function foreslaaKategori() {
-  if (kategoriValgtManuelt) return;
   const f = $('#form-post');
-  const forslag = findForslag(f.note.value);
+  const visForslag = (tekst) => { $('#forslag').textContent = tekst; };
+  if (!f.note.value.trim()) kategoriValgtManuelt = false; // noten er slettet: begynd forfra
+  if (kategoriValgtManuelt) return;
+  const forslag = R.foreslaa(f.note.value, S.poster, S.kategorier);
   const k = forslag && katMap()[forslag.kategoriId];
-  if (!k || k.system === 'overskud') { $('#forslag').textContent = ''; return; }
+  if (!k) {
+    // Et forslag, der ikke længere passer til noten, må ikke blive stående.
+    if (kategoriForeslaaet) vaelgKategori(null);
+    kategoriForeslaaet = false;
+    visForslag('');
+    return;
+  }
   if (forslag.person && personer().includes(forslag.person)) U.person = forslag.person;
   saetType(k.type, k.id);
   saetRetning(forslag.retning);
-  $('#forslag').textContent = forslag.kilde === 'butik' ? '· foreslået ud fra butikken' : '· foreslået ud fra tidligere';
+  kategoriForeslaaet = true;
+  visForslag(forslag.kilde === 'tidligere' ? '· foreslås ud fra tidligere' : '· foreslås ud fra noten');
 }
 
 async function gemPost(e) {
   e.preventDefault();
   const f = e.target;
+  if (!Lommeregner.faerdig()) { toast('Man kan ikke dele med 0'); return; }
   const beloeb = R.parseBeloeb(f.beloeb.value);
   if (!Number.isFinite(beloeb) || beloeb <= 0) {
-    f.beloeb.setCustomValidity('Skriv et beløb større end 0');
-    f.beloeb.reportValidity();
+    toast('Beløbet skal være større end 0');
+    $('#dlg-post').scrollTop = 0;
     return;
   }
-  if (!f.kategori.value) { toast('Vælg en kategori'); return; }
+  if (!f.kategori.value) {
+    toast('Vælg en kategori');
+    $('.kategori-felt').scrollIntoView({ block: 'center' });
+    return;
+  }
   const eksisterende = S.poster.find((p) => p.id === redigerPostId);
   const post = {
     id: redigerPostId || nyId(),
@@ -936,6 +1075,7 @@ async function gemSnapshot(likvidBeloeb, investeringer) {
 }
 
 function tegnFormue() {
+  visUndertitel();
   const rod = $('#vis-formue');
   const lik = likvid();
   const investeringer = S.beholdninger.reduce((s, b) => s + vaerdiAf(b), 0);
@@ -946,7 +1086,7 @@ function tegnFormue() {
     const kursDato = b.kursDato ? ` · kurs fra ${R.formatDato(b.kursDato)}` : '';
     const detalje = b.kursmode === 'manuel'
       ? 'Indtastet værdi'
-      : b.sidsteKurs != null ? `${tilInput(b.antal)} stk. × ${R.formatKr(b.sidsteKurs)}${kursDato}` : 'Ingen kurs endnu';
+      : b.sidsteKurs != null ? `${R.formatAntal(b.antal)} stk. × ${R.formatKurs(b.sidsteKurs)}${kursDato}` : 'Ingen kurs endnu';
     return `<button class="post" data-bid="${esc(b.id)}">
       <span class="post-tekst"><strong>${esc(b.navn)}</strong><small>${esc(detalje)}</small>${b.fejl && b.kursmode === 'auto' ? `<small class="fejl">${esc(b.fejl)}</small>` : ''}</span>
       <span class="tal">${R.formatKr(vaerdiAf(b))}</span>
@@ -1102,7 +1242,7 @@ async function gemBeholdning(e) {
   const b = { ...(eks || {}), id: redigerBeholdningId || nyId(), type: f.btype.value, kursmode, navn };
 
   if (kursmode === 'auto') {
-    const antal = R.parseBeloeb(f.antal.value);
+    const antal = R.parseTal(f.antal.value);
     if (!f.symbol.value) return fejl('Søg og vælg et papir først.');
     if (!Number.isFinite(antal) || antal <= 0) return fejl('Skriv hvor mange du har.');
     const nytPapir = !eks || eks.symbol !== f.symbol.value || eks.boers !== f.boers.value || eks.type !== b.type;
@@ -1145,6 +1285,7 @@ async function sletBeholdning() {
 // ---------- Indstillinger ----------
 
 function tegnIndstillinger() {
+  visUndertitel();
   const rod = $('#vis-indstillinger');
   const tema = S.indst.tema || 'auto';
   rod.innerHTML = `
@@ -1154,6 +1295,15 @@ function tegnIndstillinger() {
         ${[['lys', 'Lys'], ['moerk', 'Mørk'], ['auto', 'Følg telefonen']]
           .map(([v, tekst]) => `<button type="button" data-tema="${v}" class="${v === tema ? 'aktiv' : ''}" aria-pressed="${v === tema}">${tekst}</button>`).join('')}
       </div>
+    </div>
+    <div class="kort">
+      <h3>Kode ved åbning<span class="hjaelp">${Laas.erTil() ? 'Slået til' : 'Slået fra'}</span></h3>
+      <p class="hjaelp">${Laas.erTil()
+        ? 'Appen beder om koden, når den startes, og når du har været væk i mere end 1 minut.'
+        : 'Kræv en kode på 4 cifre, når appen åbnes. Koden gælder kun denne telefon og kommer ikke med i din backup.'}</p>
+      ${!Laas.understoettet() ? '<p class="hjaelp">Koden kan ikke bruges i denne browser.</p>'
+        : Laas.erTil() ? '<div class="knaprad"><button id="knap-laas-skift" class="knap">Skift kode</button><button id="knap-laas-fra" class="knap sekundaer">Slå fra</button></div>'
+          : '<button id="knap-laas-til" class="knap">Slå kode til</button>'}
     </div>
     <div class="kort">
       <h3>Opsparingskonto</h3>
@@ -1208,7 +1358,20 @@ function tegnIndstillinger() {
         <button id="knap-eksport" class="knap">Eksportér</button>
         <label class="knap sekundaer">Importér<input id="fil-import" type="file" accept="application/json,.json" hidden></label>
       </div>
+      <p class="hjaelp">Filen indeholder også dine API-nøgler og kan læses af alle, der har den. Gem den et sted, kun du har adgang til, fx iCloud Drive.</p>
+    </div>
+    <div class="kort">
+      <h3>Opdateringsnoter</h3>
+      ${NOTER.map((n, i) => `<details class="note-version" ${i ? '' : 'open'}><summary>Perfina V${n.version}</summary>${noteListe(n)}</details>`).join('')}
     </div>`;
+
+  const laasHandling = (id, fn, tekst) => {
+    const knap = $(id, rod);
+    if (knap) knap.onclick = async () => { const ok = await fn(); if (ok) toast(tekst); tegnIndstillinger(); };
+  };
+  laasHandling('#knap-laas-til', Laas.slaaTil, 'Koden er slået til');
+  laasHandling('#knap-laas-skift', Laas.skift, 'Koden er ændret');
+  laasHandling('#knap-laas-fra', Laas.slaaFra, 'Koden er slået fra');
 
   $('#ind-tema', rod).onclick = async (e) => {
     const b = e.target.closest('[data-tema]');
@@ -1283,6 +1446,7 @@ function tegnIndstillinger() {
       S.kategorier.push(k);
       await DB.gem('kategorier', k);
       tegnIndstillinger();
+      await tilbydFlyt(k);
     };
   });
   $$('[data-person-nr]', rod).forEach((input) => {
@@ -1322,14 +1486,15 @@ function tegnIndstillinger() {
 }
 
 async function eksporter() {
+  // app: 'okonomi' er appens gamle navn og beholdes, så gamle og nye backupfiler kan læses begge veje.
   const data = { app: 'okonomi', version: 1, eksporteret: new Date().toISOString() };
   for (const store of DB.STORES) data[store] = await DB.hentAlle(store);
-  const navn = `okonomi-backup-${R.idag()}.json`;
+  const navn = `perfina-backup-${R.idag()}.json`;
   const fil = new File([JSON.stringify(data, null, 2)], navn, { type: 'application/json' });
   const telefon = matchMedia('(pointer: coarse)').matches;
   try {
     if (telefon && navigator.canShare && navigator.canShare({ files: [fil] })) {
-      await navigator.share({ files: [fil], title: 'Økonomi-backup' });
+      await navigator.share({ files: [fil], title: 'Perfina-backup' });
     } else {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(fil);
@@ -1367,11 +1532,14 @@ async function importer(fil) {
   await synkOverskud();
   toast('Backup indlæst');
   visVisning('maaned');
+  await tilbydFlytEnGang();
 }
 
 // ---------- Start ----------
 
 async function start() {
+  Laas.bind();
+  Laas.laas();
   try {
     await DB.aabn();
     await indlaes();
@@ -1389,7 +1557,12 @@ async function start() {
 
   const fp = $('#form-post');
   fp.onsubmit = gemPost;
-  fp.beloeb.oninput = () => { fp.beloeb.setCustomValidity(''); opdaterUdlaeg(); };
+  Lommeregner.bind({
+    dlg: $('#dlg-post'),
+    knap: $('#beloeb-knap'),
+    tastatur: $('#tastatur'),
+    vedAendring: (n) => { fp.beloeb.value = Number.isFinite(n) && n > 0 ? tilInput(n) : ''; opdaterUdlaeg(); },
+  });
   $('#person-chips').onclick = (e) => {
     const chip = e.target.closest('.chip');
     if (!chip) return;
@@ -1423,21 +1596,34 @@ async function start() {
     opdaterUdlaeg();
   };
   fp.note.oninput = foreslaaKategori;
+  fp.note.onchange = foreslaaKategori; // iPhonens autokorrektur retter nogle gange først, når feltet forlades
   $('#kategori-chips').onclick = (e) => {
     const chip = e.target.closest('.chip');
     if (!chip) return;
-    // Et valg før noten låser ikke: så må forslaget stadig skifte kategori.
-    if (fp.note.value.trim()) { kategoriValgtManuelt = true; $('#forslag').textContent = ''; }
+    kategoriValgtManuelt = true;
+    kategoriForeslaaet = false;
+    $('#forslag').textContent = '';
     vaelgKategori(chip.dataset.kid);
   };
   $$('#type-vaelger button').forEach((b) => {
-    b.onclick = () => { $('#forslag').textContent = ''; saetType(b.dataset.type); }; // En fane stopper aldrig forslaget.
+    b.onclick = () => { // En fane stopper aldrig forslaget.
+      kategoriValgtManuelt = false;
+      kategoriForeslaaet = false;
+      $('#forslag').textContent = '';
+      saetType(b.dataset.type);
+    };
   });
   $$('#retning-vaelger button').forEach((b) => { b.onclick = () => saetRetning(b.dataset.retning); });
   fp.dato.onchange = visDato;
   // Den rigtige datovælger ligger usynligt oven på datoen; på computer åbnes den med showPicker.
   fp.dato.onclick = () => { try { fp.dato.showPicker(); } catch { /* ikke understøttet */ } };
   $('#knap-slet-post').onclick = sletPost;
+
+  const ff = $('#form-fast');
+  ff.onsubmit = gemFast;
+  ff.kategori.onchange = visFastFelter;
+  ff.dato.onchange = visFastFelter;
+  ff.dato.onclick = () => { try { ff.dato.showPicker(); } catch { /* ikke understøttet */ } };
 
   const fb = $('#form-beholdning');
   fb.onsubmit = gemBeholdning;
@@ -1468,10 +1654,12 @@ async function start() {
   const faner = $('.faner');
   faner.addEventListener('click', (e) => {
     // Kurserne hentes kun, når Formue åbnes, og kun dem, der er for gamle (se skalOpdateres).
-    if (e.target.dataset.vis === 'formue') opdaterKurser();
+    const b = e.target.closest('[data-vis]');
+    if (b && b.dataset.vis === 'formue') opdaterKurser();
   });
 
   visVisning('maaned');
+  Laas.aaben().then(tilbydFlytEnGang);
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('sw.js');

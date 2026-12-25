@@ -3,22 +3,36 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Økonomi</title>
+  <title>Perfina</title>
   <meta name="description" content="Overblik over din privatøkonomi">
   <meta name="theme-color" content="#2a78d6">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Økonomi">
+  <meta name="apple-mobile-web-app-title" content="Perfina">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="stylesheet" href="styles.css">
-  <script>try { var t = localStorage.getItem('tema'); if (t === 'lys') document.documentElement.dataset.theme = 'light'; if (t === 'moerk') document.documentElement.dataset.theme = 'dark'; } catch (e) {}</script>
+  <script>try { var t = localStorage.getItem('tema'); if (t === 'lys') document.documentElement.dataset.theme = 'light'; if (t === 'moerk') document.documentElement.dataset.theme = 'dark'; if (localStorage.getItem('laas')) document.documentElement.dataset.laast = '1'; } catch (e) {}</script>
 </head>
 <body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-maaned" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5.5" width="16" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M4 10.5h16"/></g></symbol>
+    <symbol id="i-udvikling" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16"/><path d="M8 15l3.5-4 3 2.5L20 7"/></g></symbol>
+    <symbol id="i-formue" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0 0 4h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6"/><path d="M20 12h-4a2 2 0 0 0 0 4h4"/></g></symbol>
+    <symbol id="i-poster" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></g></symbol>
+    <symbol id="i-indstillinger" viewBox="0 0 24 24"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7 7 0 0 0-1.7 1l-2.4-1-2 3.4L6.6 11a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7 7 0 0 0 1.7-1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></symbol>
+    <symbol id="i-ret" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></g></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/></g></symbol>
+  </svg>
+
   <header class="top">
-    <h1 id="titel">Måned</h1>
+    <span class="top-ikon" aria-hidden="true"><svg><use id="top-ikon" href="#i-maaned"/></svg></span>
+    <div class="top-tekst">
+      <h1 id="titel">Måned</h1>
+      <p id="undertitel"></p>
+    </div>
     <button id="knap-indstillinger" class="ikon-knap" aria-label="Indstillinger">
-      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7 7 0 0 0-1.7 1l-2.4-1-2 3.4L6.6 11a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7 7 0 0 0 1.7-1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
+      <svg width="24" height="24" aria-hidden="true"><use href="#i-indstillinger"/></svg>
     </button>
   </header>
 
@@ -35,10 +49,10 @@
   </button>
 
   <nav class="faner">
-    <button data-vis="maaned" class="aktiv">Måned</button>
-    <button data-vis="udvikling">Udvikling</button>
-    <button data-vis="formue">Formue</button>
-    <button data-vis="poster">Poster</button>
+    <button data-vis="maaned" class="aktiv"><span class="fane-ikon" aria-hidden="true"><svg><use href="#i-maaned"/></svg></span>Måned</button>
+    <button data-vis="udvikling"><span class="fane-ikon" aria-hidden="true"><svg><use href="#i-udvikling"/></svg></span>Udvikling</button>
+    <button data-vis="formue"><span class="fane-ikon" aria-hidden="true"><svg><use href="#i-formue"/></svg></span>Formue</button>
+    <button data-vis="poster"><span class="fane-ikon" aria-hidden="true"><svg><use href="#i-poster"/></svg></span>Poster</button>
   </nav>
 
   <dialog id="dlg-post" class="helskaerm">
@@ -59,11 +73,13 @@
         <button type="button" data-type="opsparing">Opsparing</button>
       </div>
 
-      <label class="beloeb-felt">
+      <button type="button" id="beloeb-knap" class="beloeb-felt" aria-label="Beløb i kroner. Tryk for at åbne lommeregneren" aria-expanded="false">
         <span class="etiket-lille">Beløb</span>
-        <input name="beloeb" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-label="Beløb i kroner" required>
+        <span class="regnestykke"></span>
+        <span class="beloeb-tal" aria-live="polite">0,00</span>
         <span class="enhed">kr.</span>
-      </label>
+      </button>
+      <input name="beloeb" type="hidden">
 
       <div id="retning-vaelger" class="segmenter retning" role="group" aria-label="Retning" hidden>
         <button type="button" data-retning="ind">Sæt ind / køb</button>
@@ -130,9 +146,77 @@
       <div class="fyld"></div>
       <button type="submit" class="knap stor">Gem postering</button>
     </form>
+    <div id="tastatur" class="tastatur" role="group" aria-label="Lommeregner" hidden></div>
   </dialog>
 
-  <dialog id="dlg-spoerg">
+  <dialog id="dlg-fast">
+    <form id="form-fast" novalidate>
+      <h2>Ret fast postering</h2>
+      <p class="hjaelp">Ændringerne gælder fremover. Posteringer, der allerede er oprettet, bliver ikke ændret.</p>
+      <label>Beløb (kr.)<input name="beloeb" inputmode="decimal" autocomplete="off" placeholder="0,00"></label>
+      <label>Note<input name="note" autocomplete="off" placeholder="Fx husleje"></label>
+      <label>Kategori<select name="kategori"></select></label>
+      <label id="fast-retning">Retning
+        <select name="retning"><option value="ind">Sæt ind / køb</option><option value="ud">Hæv / sælg</option></select>
+      </label>
+      <label>Hvor tit?<select name="interval"></select></label>
+      <label class="dato-felt">
+        <span>Næste dato</span>
+        <span id="fast-dato-visning" class="dato-visning"></span>
+        <input name="dato" type="date" class="dato-skjult">
+      </label>
+      <p id="fast-fejl" class="fejl" role="alert"></p>
+      <div class="knaprad">
+        <span class="fyld"></span>
+        <button type="button" class="knap sekundaer" data-luk>Annullér</button>
+        <button type="submit" class="knap">Gem</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-flyt">
+    <form method="dialog">
+      <h2 id="flyt-titel"></h2>
+      <p id="flyt-tekst" class="hjaelp"></p>
+      <ul id="flyt-liste" class="flyt-liste"></ul>
+      <div class="knaprad">
+        <span class="fyld"></span>
+        <button value="ok" id="flyt-ok" class="knap">Flyt</button>
+        <button value="nej" class="knap sekundaer foerst">Nej tak</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-laas" class="over-laas" tabindex="-1" aria-labelledby="laas-titel">
+    <div class="laas-indhold">
+      <img src="icons/icon-180.png" alt="" width="72" height="72">
+      <h2 id="laas-titel">Skriv din kode</h2>
+      <div id="laas-prikker" class="laas-prikker" role="img"><span></span><span></span><span></span><span></span></div>
+      <p id="laas-besked" class="laas-besked" role="alert"></p>
+      <div id="laas-taster" class="laas-taster" role="group" aria-label="Taltastatur"></div>
+      <div class="laas-bund">
+        <button type="button" id="laas-glemt" class="knap sekundaer">Glemt kode?</button>
+        <button type="button" id="laas-annuller" class="knap sekundaer">Annullér</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-gendan" class="over-laas">
+    <form method="dialog">
+      <h2>Gem din gendannelseskode</h2>
+      <p>Den kan låse appen op, hvis du glemmer din kode. Den vises kun denne ene gang.</p>
+      <p id="gendan-kode" class="gendan-kode"></p>
+      <button type="button" id="gendan-kopier" class="knap sekundaer">Kopiér koden</button>
+      <p class="hjaelp">Gem den et sikkert sted uden for appen, fx i Adgangskoder på din iPhone. Låsen slås først til, når du trykker "Jeg har gemt den".</p>
+      <div class="knaprad">
+        <span class="fyld"></span>
+        <button value="ok" class="knap">Jeg har gemt den</button>
+        <button value="nej" class="knap sekundaer foerst">Annullér</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-spoerg" class="over-laas">
     <form method="dialog">
       <p id="spoerg-tekst"></p>
       <input id="spoerg-input" inputmode="decimal" autocomplete="off" hidden>
@@ -204,6 +288,9 @@
   <script src="js/danske-papirer.js"></script>
   <script src="js/kurser.js"></script>
   <script src="js/grafer.js"></script>
+  <script src="js/noter.js"></script>
+  <script src="js/lommeregner.js"></script>
+  <script src="js/laas.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
