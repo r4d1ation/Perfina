@@ -17,6 +17,7 @@
   --fare-felt: #fbe4e4;
   --fare-felt-tekst: #a82a2a;
   --tast: #e6e5df;
+  --valgt: #ffffff;
   --tast-tegn: #cfe0f6;
   --tast-tegn-tekst: #174f94;
   --serie-1: #2a78d6;
@@ -54,6 +55,7 @@
     --fare-felt: #4a2323;
     --fare-felt-tekst: #f5aaaa;
     --tast: #454540;
+    --valgt: #454540;
     --tast-tegn: #1f4675;
     --tast-tegn-tekst: #ffffff;
     --serie-1: #3987e5;
@@ -90,6 +92,7 @@
   --fare-felt: #4a2323;
   --fare-felt-tekst: #f5aaaa;
   --tast: #454540;
+  --valgt: #454540;
   --tast-tegn: #1f4675;
   --tast-tegn-tekst: #ffffff;
   --serie-1: #3987e5;
@@ -546,7 +549,7 @@ dialog h2 { margin: 0 0 14px; font-size: 1.15rem; }
 .tastatur button:active, .laas-taster button:active { filter: brightness(0.85); }
 .tastatur .tegn { background: var(--tast-tegn); color: var(--tast-tegn-tekst); }
 .tastatur .lig { background: var(--accent); color: var(--accent-tekst); }
-.tastatur .faerdig { grid-column: span 2; background: transparent; color: var(--felt-tekst); font-size: 1.05rem; font-weight: 650; }
+.tastatur .faerdig { grid-column: span 2; font-size: 1.2rem; font-weight: 700; }
 
 /* Tilbud om at flytte gamle posteringer til en ny kategori */
 .flyt-liste { list-style: none; margin: 0; padding: 0; }
@@ -579,3 +582,31 @@ html[data-laast] body > :not(.over-laas) { visibility: hidden; }
 .laas-bund { min-height: 44px; margin-top: 18px; }
 .laas-bund .knap { border-color: transparent; }
 .gendan-kode { padding: 14px; border-radius: 12px; background: var(--flade-2); text-align: center; font: 650 1.25rem ui-monospace, Menlo, monospace; letter-spacing: 0.04em; user-select: all; -webkit-user-select: all; }
+
+/* Søg i posteringer */
+#knap-soeg-poster { margin: 0 -12px; }
+.soege-top { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; margin: -1px 0 -1px -8px; }
+.soege-top .ikon-knap { margin: 0; }
+.soege-top > .ikon-knap { color: var(--tekst); }
+.soege-boks { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 46px; padding-left: 12px; border: 2px solid var(--accent); border-radius: 12px; background: var(--flade); color: var(--tekst-2); }
+.soege-boks > svg { flex: none; }
+#soege-top #soege-felt { flex: 1; min-width: 0; width: 100%; height: 42px; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; font-size: 1.05rem; -webkit-appearance: none; appearance: none; }
+#soege-top #soege-felt:focus { outline: 0; }
+#soege-felt::-webkit-search-cancel-button { display: none; }
+.soege-periode button { min-height: 44px; padding: 0; font-size: 0.875rem; white-space: nowrap; }
+.soege-periode button.aktiv { background: var(--valgt); }
+.soege-sum { display: grid; gap: 12px; }
+.soege-sum > div { display: flex; flex-direction: column; }
+.soege-sum strong { font-size: 1.75rem; line-height: 1.25; }
+h3.dato.foerste { margin-top: 4px; }
+h3.dato.med-sum { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; }
+h3.dato.med-sum .tal { margin-left: auto; white-space: normal; text-align: right; }
+.post mark { border-radius: 4px; background: var(--tast-tegn); color: var(--tekst); }
+.post.tit { justify-content: flex-start; min-height: 50px; }
+.post.tit svg { flex: none; width: 20px; height: 20px; color: var(--tekst-3); }
+.post.tit strong { font-weight: 400; }
+.soege-hjaelp { margin: 14px 4px 0; }
+.soege-tom { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 72px; text-align: center; color: var(--tekst-2); }
+.soege-tom svg { width: 44px; height: 44px; margin-bottom: 6px; color: var(--tekst-3); }
+.soege-tom strong { max-width: 100%; overflow-wrap: anywhere; color: var(--tekst); font-size: 1.1rem; }
+.soege-tom span { max-width: 280px; text-wrap: balance; }

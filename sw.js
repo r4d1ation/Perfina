@@ -1,6 +1,6 @@
 // Gør appen brugbar offline. Ret VERSION, når filerne ændres, så telefonen henter de nye.
 // Ret samtidig alle ?v= i index.html til det samme nummer.
-const VERSION = 'perfina-v11b';
+const VERSION = 'caishen-v12';
 const FILER = [
   './',
   'index.html',

@@ -425,6 +425,65 @@ const Regnskab = (() => {
     return [...grupper.values()].filter(Boolean).sort((a, b) => b.poster.length - a.poster.length);
   }
 
+  // ---------- Søgning ----------
+  // Skrives der et tal, giver det en funktion, der tjekker et beløb: "248" finder 248,00-248,99,
+  // og "248,5" finder 248,50-248,59. Ellers null.
+  function beloebsSoegning(tekst) {
+    let s = String(tekst).toLowerCase().replace(/\s|kr\.?$/g, '');
+    if (/^\d{1,3}(\.\d{3})+(,\d{0,2})?$/.test(s)) s = s.replace(/\./g, '');
+    const m = /^(\d+)(?:[.,](\d{0,2}))?$/.exec(s);
+    if (!m) return null;
+    return (beloeb) => {
+      const [hel, dec] = Math.abs(beloeb).toFixed(2).split('.');
+      return hel === String(Number(m[1])) && dec.startsWith(m[2] || '');
+    };
+  }
+
+  // Finder posteringer ud fra note, kategori, person eller beløb. Alle ord skal passe.
+  // Kun hvis intet passer præcist, prøves tastefejl og andre endelser ("Nettto" finder "Netto").
+  // Hvert fund er { p, dele }, hvor dele er det, der tæller i summen. Passer kun kategorien,
+  // tæller kun den del af et delt udlæg, der ligger på kategorien.
+  function soeg(tekst, poster, kategorier) {
+    const km = Object.fromEntries(kategorier.map((k) => [k.id, k]));
+    const ord = rensTekst(tekst).trim().split(' ').filter(Boolean);
+    const beloeb = beloebsSoegning(tekst);
+    if (!ord.length) return [];
+    // Korte ord skal passe med starten af et ord, så "is" ikke finder "Frisør".
+    const praecis = (o, t) => (o.length < 4 ? t.includes(` ${o}`) : t.includes(o));
+    const ligner = (o, t) => praecis(o, t) || t.trim().split(' ').some((x) => ordLighed(o, x) >= 0.7);
+    const find = (passer) => {
+      const fund = [];
+      for (const p of poster) {
+        const navn = (kid) => (km[kid] ? km[kid].navn : '');
+        const egne = rensTekst(`${p.note || ''} ${p.person || ''}`);
+        const kats = rensTekst(`${navn(p.kategoriId)} ${p.egenDel > 0 ? navn(p.egenKategoriId) : ''}`);
+        const alle = dele(p);
+        if ((beloeb && beloeb(p.beloeb)) || ord.every((o) => passer(o, egne))) fund.push({ p, dele: alle });
+        else if (ord.every((o) => passer(o, `${egne}${kats}`))) {
+          const kunKat = ord.filter((o) => !passer(o, egne));
+          fund.push({ p, dele: alle.filter(([kid]) => kunKat.every((o) => passer(o, rensTekst(navn(kid))))) });
+        }
+      }
+      return fund;
+    };
+    const fund = find(praecis);
+    return fund.length || beloeb ? fund : find(ligner);
+  }
+
+  // De noter, der er brugt flest gange, skrevet som sidste gang.
+  function hyppigeNoter(poster, antal) {
+    const grupper = new Map();
+    for (const p of poster) {
+      if (p.auto || !p.note) continue;
+      const n = noteNoegle(p.note);
+      const g = grupper.get(n) || { note: p.note, dato: p.dato, antal: 0 };
+      g.antal += 1;
+      if (p.dato >= g.dato) { g.note = p.note; g.dato = p.dato; }
+      grupper.set(n, g);
+    }
+    return [...grupper.values()].sort((a, b) => b.antal - a.antal || b.dato.localeCompare(a.dato)).slice(0, antal).map((g) => g.note);
+  }
+
   // Accepterer både "1.234,50", "1234,5" og "12.5". Alle decimaler bevares (bruges til antal).
   function parseTal(tekst) {
     let s = String(tekst).trim().replace(/\s|kr\.?/gi, '');
@@ -461,7 +520,7 @@ const Regnskab = (() => {
   return {
     TYPER, STANDARDKATEGORIER, idag, maaned, formatDato, formatTidspunkt, flytMaaned, maanedsListe, maanedNavn,
     fortegnsBeloeb, maanedstal, beregnOverskud, likvidBeholdning, parseBeloeb, parseTal, talTekst, formatAntal, formatKurs, formatKr, afrund,
-    erUdlaeg, skylder, dele, tilGode, foreslaa, passerTil, noteNoegle,
+    erUdlaeg, skylder, dele, tilGode, foreslaa, passerTil, noteNoegle, soeg, hyppigeNoter,
     INTERVALLER, gentagDato, forfaldneDatoer, naesteDato, kommendeDatoer,
   };
 })();

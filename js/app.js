@@ -10,6 +10,7 @@ const S = {
   maaned: R.maaned(R.idag()),
   udv: { vis: 'alle', periode: '12' },
   henterKurser: false,
+  soeg: null, // { tekst, periode }, når der søges på Poster
 };
 
 const $ = (sel, rod = document) => rod.querySelector(sel);
@@ -181,12 +182,25 @@ const TITLER = { maaned: 'Måned', udvikling: 'Udvikling', formue: 'Formue', pos
 
 function visVisning(navn) {
   S.visning = navn;
+  S.soeg = null;
+  visTop();
   $$('.visning').forEach((el) => { el.hidden = el.id !== `vis-${navn}`; });
   $$('.faner button').forEach((b) => b.classList.toggle('aktiv', b.dataset.vis === navn));
   $('#titel').textContent = TITLER[navn];
   $('#top-ikon').setAttribute('href', `#i-${navn}`);
   tegnVisning();
   window.scrollTo(0, 0);
+}
+
+// Når der søges, erstatter søgefeltet overskriften, og +-knappen er skjult.
+function visTop() {
+  const soeger = !!S.soeg;
+  $('#soege-top').hidden = !soeger;
+  $('.top-ikon').hidden = soeger;
+  $('.top-tekst').hidden = soeger;
+  $('#knap-soeg-poster').hidden = soeger || S.visning !== 'poster';
+  $('#knap-indstillinger').hidden = soeger;
+  $('#knap-ny').hidden = soeger;
 }
 
 // Teksten under overskriften fortæller, hvad siden viser lige nu.
@@ -199,7 +213,7 @@ function visUndertitel() {
     udvikling: S.udv.periode === 'alle' ? 'Hele perioden' : `Seneste ${S.udv.periode} måneder`,
     formue: senest ? `Kurser opdateret ${R.formatTidspunkt(senest).slice(0, 10)}` : 'Opsparing og investeringer',
     poster: `${maaned} · ${antal} ${antal === 1 ? 'postering' : 'posteringer'}`,
-    indstillinger: `Perfina V${APP_VERSION}`,
+    indstillinger: `Caishen V${APP_VERSION}`,
   }[S.visning];
 }
 
@@ -266,7 +280,7 @@ function noteKort() {
   const nye = ulaesteNoter();
   if (!nye.length) return '';
   return `<div class="kort fremhaevet">
-    ${nye.map((n) => `<h3>Perfina V${n.version}</h3>${noteListe(n)}`).join('')}
+    ${nye.map((n) => `<h3>Caishen V${n.version}</h3>${noteListe(n)}`).join('')}
     <button class="knap" id="knap-luk-note">Luk</button>
   </div>`;
 }
@@ -476,8 +490,147 @@ function tegnUdvikling() {
 
 // ---------- Poster ----------
 
+// En postering på listen. soegt = det, der søges efter: så vises datoen, og ordene fremhæves.
+function postRaekke(p, km, soegt = null) {
+  const k = km[p.kategoriId] || { navn: 'Ukendt kategori', type: 'udgift' };
+  const beloeb = R.fortegnsBeloeb(p);
+  const fortegn = { indtaegt: '+', udgift: '−', opsparing: beloeb < 0 ? '−' : '' }[k.type];
+  if (p.kommende) {
+    return `<div class="post kommende"><span class="post-tekst"><strong>${esc(p.note || k.navn)}</strong><small>Kommende · ${esc(R.INTERVALLER[p.interval].navn.toLowerCase())}</small></span><span class="tal">${fortegn}${R.formatKr(Math.abs(beloeb))}</span></div>`;
+  }
+  let opsparingTekst = '';
+  if (k.type === 'opsparing') {
+    if (p.retning === 'ud') opsparingTekst = k.system === 'opsparingskonto' ? 'Hævet' : 'Solgt';
+    else opsparingTekst = 'Opsparing';
+  }
+  let udlaegTekst = '';
+  if (R.erUdlaeg(p)) {
+    udlaegTekst = `Lagt ud for ${p.person}`;
+    if (p.egenDel > 0) udlaegTekst += ` · din del ${R.formatKr(p.egenDel)}`;
+    udlaegTekst += p.betalt ? ' · Betalt' : ' · Ikke betalt';
+  }
+  const vis = (t) => (soegt ? fremhaev(t, soegt) : esc(t));
+  const undertekst = [soegt ? R.formatDato(p.dato) : '', p.note && !udlaegTekst ? k.navn : '', p.auto ? `Automatisk kl. ${p.tid || '23:59'}` : '', opsparingTekst, udlaegTekst].filter(Boolean).join(' · ');
+  const fast = p.fastId && findFast(p.fastId);
+  const maerke = fast ? ` <span class="fast-maerke">Fast · ${esc(R.INTERVALLER[fast.interval].navn.toLowerCase())}</span>` : '';
+  return `<button class="post ${p.auto ? 'auto' : ''}" data-id="${esc(p.id)}">
+    <span class="post-tekst"><strong>${vis(p.note || k.navn)}</strong>${undertekst || maerke ? `<small>${vis(undertekst)}${maerke}</small>` : ''}</span>
+    <span class="tal">${fortegn}${R.formatKr(Math.abs(beloeb))}</span>
+  </button>`;
+}
+
+// Markerer de ord, der er søgt efter. Teksten deles først og gøres sikker bagefter.
+function fremhaev(tekst, soegt) {
+  const BOGSTAVER = /([a-z0-9æøåäöüé]+)/i;
+  const ord = soegt.toLowerCase().split(BOGSTAVER).filter((o) => o.length > 1 && BOGSTAVER.test(o) && !/^\d+$/.test(o));
+  return tekst.split(BOGSTAVER).map((t) => {
+    const lille = t.toLowerCase();
+    // Som i søgningen: Korte ord skal passe med starten af et ord.
+    const o = ord.find((x) => (x.length < 4 ? lille.startsWith(x) : lille.includes(x)));
+    if (!o) return esc(t);
+    const i = lille.indexOf(o);
+    return `${esc(t.slice(0, i))}<mark>${esc(t.slice(i, i + o.length))}</mark>${esc(t.slice(i + o.length))}`;
+  }).join('');
+}
+
+// ---------- Søg i posteringer ----------
+
+const PERIODER = { alle: 'Alle', aar: 'I år', tre: 'Seneste 3 mdr.' };
+
+function aabnSoegning() {
+  S.soeg = { tekst: '', periode: 'alle' };
+  $('#soege-felt').value = '';
+  visTop();
+  tegnSoegning();
+  window.scrollTo(0, 0);
+  $('#soege-felt').focus(); // skal ske med det samme, ellers åbner iPhonen ikke tastaturet
+}
+
+function lukSoegning() {
+  $('#soege-felt').blur();
+  visVisning('poster');
+}
+
+function skrivSoegning(tekst) {
+  S.soeg.tekst = tekst;
+  tegnSoegning();
+  window.scrollTo(0, 0);
+}
+
+function iPerioden(dato, periode) {
+  const nu = R.maaned(R.idag());
+  if (periode === 'aar') return dato.slice(0, 4) === nu.slice(0, 4);
+  if (periode === 'tre') return R.maaned(dato) >= R.flytMaaned(nu, -2) && R.maaned(dato) <= nu;
+  return true;
+}
+
+// Lægger fundene sammen for hver hovedtype. Et helt betalt udlæg tæller med 0 kr.
+function soegeSum(fund, km) {
+  const r = {};
+  for (const { p, dele } of fund) {
+    const type = km[p.kategoriId] ? km[p.kategoriId].type : 'udgift';
+    r[type] = r[type] || { sum: 0, antal: 0 };
+    r[type].antal += 1;
+    for (const [, beloeb] of dele) r[type].sum += beloeb;
+  }
+  return r;
+}
+
+function tegnSoegning() {
+  const rod = $('#vis-poster');
+  const km = katMap();
+  const { tekst, periode } = S.soeg;
+  $('#knap-ryd-soeg').hidden = !tekst;
+
+  if (!tekst.trim()) {
+    const noter = R.hyppigeNoter(S.poster, 4);
+    rod.innerHTML = `${noter.length ? `<h3 class="dato foerste">Noter, du bruger tit</h3>
+      <div class="kort liste">${noter.map((n) => `<button class="post tit" data-note="${esc(n)}">${ikon('ur')}<span class="post-tekst"><strong>${esc(n)}</strong></span></button>`).join('')}</div>` : ''}
+      <p class="hjaelp soege-hjaelp">Søger i alle dine posteringer på tværs af måneder.</p>`;
+    $$('[data-note]', rod).forEach((b) => {
+      b.onclick = () => { $('#soege-felt').value = b.dataset.note; $('#soege-felt').blur(); skrivSoegning(b.dataset.note); };
+    });
+    return;
+  }
+
+  const fund = R.soeg(tekst, S.poster, S.kategorier)
+    .filter(({ p }) => iPerioden(p.dato, periode))
+    .sort((a, b) => b.p.dato.localeCompare(a.p.dato) || (b.p.oprettet || 0) - (a.p.oprettet || 0));
+  const ialt = soegeSum(fund, km);
+  const typer = ['udgift', 'indtaegt', 'opsparing'].filter((t) => ialt[t]);
+  const NAVNE = { udgift: 'Brugt', indtaegt: 'Modtaget', opsparing: 'Sparet op' };
+
+  const maaneder = [];
+  for (const f of fund) {
+    const m = R.maaned(f.p.dato);
+    if (!maaneder.length || maaneder[maaneder.length - 1].m !== m) maaneder.push({ m, fund: [] });
+    maaneder[maaneder.length - 1].fund.push(f);
+  }
+  const maanedSum = (liste) => {
+    const s = soegeSum(liste, km);
+    return typer.filter((t) => s[t]).map((t) => `${typer.length > 1 ? `${NAVNE[t]} ` : ''}${R.formatKr(s[t].sum)}`).join(' · ');
+  };
+
+  rod.innerHTML = `
+    <div class="segmenter soege-periode" role="group" aria-label="Periode">
+      ${Object.entries(PERIODER).map(([p, navn]) => `<button type="button" data-periode="${p}" class="${p === periode ? 'aktiv' : ''}" aria-pressed="${p === periode}">${navn}</button>`).join('')}
+    </div>
+    ${fund.length ? `<div class="kort fremhaevet soege-sum">
+      ${typer.map((t) => `<div><span class="etiket">${NAVNE[t]} i alt</span><strong class="tal">${R.formatKr(ialt[t].sum)}</strong>
+        <span class="etiket">${ialt[t].antal} ${ialt[t].antal === 1 ? 'postering' : 'posteringer'} · ${R.formatKr(ialt[t].sum / ialt[t].antal)} i snit</span></div>`).join('')}
+    </div>
+    ${maaneder.map((g) => `<h3 class="dato med-sum"><span>${stort(R.maanedNavn(g.m))}</span><span class="tal">${maanedSum(g.fund)}</span></h3>
+      <div class="kort liste">${g.fund.map(({ p }) => postRaekke(p, km, tekst)).join('')}</div>`).join('')}`
+      : `<div class="soege-tom">${ikon('soeg')}<strong>Ingen posteringer med "${esc(tekst.trim())}"</strong>
+      <span>${periode === 'alle' ? 'Prøv et kortere ord, en kategori eller et beløb.' : 'Prøv at vælge Alle, eller søg efter noget andet.'}</span></div>`}`;
+
+  $$('[data-periode]', rod).forEach((b) => { b.onclick = () => { S.soeg.periode = b.dataset.periode; tegnSoegning(); }; });
+  $$('.post[data-id]', rod).forEach((b) => { b.onclick = () => aabnPost(S.poster.find((p) => p.id === b.dataset.id)); });
+}
+
 function tegnPoster() {
   visUndertitel();
+  if (S.soeg) { tegnSoegning(); return; }
   const rod = $('#vis-poster');
   const km = katMap();
   // Faste posteringer, der er på vej, vises svagt. De er ikke oprettet endnu og tæller ikke med.
@@ -493,35 +646,9 @@ function tegnPoster() {
     grupper[grupper.length - 1].poster.push(p);
   }
   const datoTekst = (d) => `${new Date(`${d}T12:00`).toLocaleDateString('da-DK', { weekday: 'long' })} ${R.formatDato(d)}`;
-  const raekke = (p) => {
-    const k = km[p.kategoriId] || { navn: 'Ukendt kategori', type: 'udgift' };
-    const beloeb = R.fortegnsBeloeb(p);
-    const fortegn = { indtaegt: '+', udgift: '−', opsparing: beloeb < 0 ? '−' : '' }[k.type];
-    if (p.kommende) {
-      return `<div class="post kommende"><span class="post-tekst"><strong>${esc(p.note || k.navn)}</strong><small>Kommende · ${esc(R.INTERVALLER[p.interval].navn.toLowerCase())}</small></span><span class="tal">${fortegn}${R.formatKr(Math.abs(beloeb))}</span></div>`;
-    }
-    let opsparingTekst = '';
-    if (k.type === 'opsparing') {
-      if (p.retning === 'ud') opsparingTekst = k.system === 'opsparingskonto' ? 'Hævet' : 'Solgt';
-      else opsparingTekst = 'Opsparing';
-    }
-    let udlaegTekst = '';
-    if (R.erUdlaeg(p)) {
-      udlaegTekst = `Lagt ud for ${p.person}`;
-      if (p.egenDel > 0) udlaegTekst += ` · din del ${R.formatKr(p.egenDel)}`;
-      udlaegTekst += p.betalt ? ' · Betalt' : ' · Ikke betalt';
-    }
-    const undertekst = [p.note && !udlaegTekst ? k.navn : '', p.auto ? `Automatisk kl. ${p.tid || '23:59'}` : '', opsparingTekst, udlaegTekst].filter(Boolean).join(' · ');
-    const fast = p.fastId && findFast(p.fastId);
-    const maerke = fast ? ` <span class="fast-maerke">Fast · ${esc(R.INTERVALLER[fast.interval].navn.toLowerCase())}</span>` : '';
-    return `<button class="post ${p.auto ? 'auto' : ''}" data-id="${esc(p.id)}">
-      <span class="post-tekst"><strong>${esc(p.note || k.navn)}</strong>${undertekst || maerke ? `<small>${esc(undertekst)}${maerke}</small>` : ''}</span>
-      <span class="tal">${fortegn}${R.formatKr(Math.abs(beloeb))}</span>
-    </button>`;
-  };
 
   rod.innerHTML = `${fasteKort()}${maanedsvaelger()}
-    ${grupper.length ? grupper.map((g) => `<h3 class="dato">${datoTekst(g.dato)}</h3><div class="kort liste">${g.poster.map(raekke).join('')}</div>`).join('')
+    ${grupper.length ? grupper.map((g) => `<h3 class="dato">${datoTekst(g.dato)}</h3><div class="kort liste">${g.poster.map((p) => postRaekke(p, km)).join('')}</div>`).join('')
       : tom('Ingen posteringer i denne måned. Tryk på + for at tilføje en.')}`;
 
   bindMaanedsvaelger(rod);
@@ -1362,7 +1489,7 @@ function tegnIndstillinger() {
     </div>
     <div class="kort">
       <h3>Opdateringsnoter</h3>
-      ${NOTER.map((n, i) => `<details class="note-version" ${i ? '' : 'open'}><summary>Perfina V${n.version}</summary>${noteListe(n)}</details>`).join('')}
+      ${NOTER.map((n, i) => `<details class="note-version" ${i ? '' : 'open'}><summary>Caishen V${n.version}</summary>${noteListe(n)}</details>`).join('')}
     </div>`;
 
   const laasHandling = (id, fn, tekst) => {
@@ -1489,12 +1616,12 @@ async function eksporter() {
   // app: 'okonomi' er appens gamle navn og beholdes, så gamle og nye backupfiler kan læses begge veje.
   const data = { app: 'okonomi', version: 1, eksporteret: new Date().toISOString() };
   for (const store of DB.STORES) data[store] = await DB.hentAlle(store);
-  const navn = `perfina-backup-${R.idag()}.json`;
+  const navn = `caishen-backup-${R.idag()}.json`;
   const fil = new File([JSON.stringify(data, null, 2)], navn, { type: 'application/json' });
   const telefon = matchMedia('(pointer: coarse)').matches;
   try {
     if (telefon && navigator.canShare && navigator.canShare({ files: [fil] })) {
-      await navigator.share({ files: [fil], title: 'Perfina-backup' });
+      await navigator.share({ files: [fil], title: 'Caishen-backup' });
     } else {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(fil);
@@ -1553,6 +1680,11 @@ async function start() {
   $$('.faner button').forEach((b) => { b.onclick = () => visVisning(b.dataset.vis); });
   $('#knap-indstillinger').onclick = () => visVisning('indstillinger');
   $('#knap-ny').onclick = () => aabnPost(null);
+  $('#knap-soeg-poster').onclick = aabnSoegning;
+  $('#knap-luk-soeg').onclick = lukSoegning;
+  $('#soege-felt').oninput = (e) => skrivSoegning(e.target.value);
+  $('#knap-ryd-soeg').onclick = () => { $('#soege-felt').value = ''; skrivSoegning(''); $('#soege-felt').focus(); };
+  $('#soege-top').onsubmit = (e) => { e.preventDefault(); $('#soege-felt').blur(); };
   $$('[data-luk]').forEach((b) => { b.onclick = () => b.closest('dialog').close(); });
 
   const fp = $('#form-post');

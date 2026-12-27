@@ -2,6 +2,16 @@
 // Teksten skal altid godkendes af brugeren, før den bygges ind (se CLAUDE.md).
 const NOTER = [
   {
+    version: 12,
+    punkter: [
+      'Appen hedder nu Caishen. Nye backupfiler får også det nye navn, og dine gamle kan stadig indlæses.',
+      'Du kan søge i alle dine posteringer med forstørrelsesglasset øverst på Poster. Søg på note, kategori, beløb eller person.',
+      'Søgningen viser, hvad du har brugt i alt, i snit pr. gang og måned for måned. Indtægter og opsparing får deres egen sum.',
+      'Du kan vælge at søge i alle posteringer, i år eller de seneste 3 måneder.',
+      '"Færdig" på tastaturet er nu en tydelig knap ligesom de andre taster.',
+    ],
+  },
+  {
     version: 11,
     punkter: [
       'Appen hedder nu Perfina og viser, hvad der er nyt, efter hver opdatering.',
